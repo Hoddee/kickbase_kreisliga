@@ -8,6 +8,7 @@ import { CL, crestUrl } from '../data/clubs.js';
 import { statusIcon, ICON } from '../core/icons.js';
 import { marketOf, nextValue, rating } from '../core/market.js';
 import { games, loadGames, insertGame } from '../services/api.js';
+import { logSave } from '../services/journal.js';
 import { rowLi, whistleLi, areaBars, seasonChart, toChartEntry, scrollChartsToEnd } from './components.js';
 import { preloadShare, shareCard, shareTeamCard, preloadTeamShare } from './share.js';
 import { SEASON } from '../config.js';
@@ -78,6 +79,8 @@ function renderSummary() {
   scrollChartsToEnd($('summary'));
 }
 
+/* Gleich speichern (nach dem Abpfiff, auch vom Wächter nach automatischem Abpfiff) */
+export function saveNow() { save.confirm = false; return saveToCloud(); }
 async function saveToCloud() {
   const S = store.S;
   if (!S.ended || allSaved() || save.busy) return;
@@ -88,10 +91,11 @@ async function saveToCloud() {
     const recs = eachPlayer(i => (store.S.saved ? null : { i, row: Object.assign(gameRecord(SEASON), by ? { erfasst_von: by } : {}), m: matchEntry().m })).filter(Boolean);
     for (const r of recs) {
       /* Ohne Einsatzminuten gibt es kein Spiel – nur abhaken, damit die Anzeige stimmt */
-      if (r.m > 0 || S.manual) await insertGame(r.row);
+      if (r.m > 0 || S.manual) { await insertGame(r.row); logSave(r.row.player, r.row.points, r.row.minutes); }
       withPlayer(r.i, () => { store.S.saved = true; });
       saveGame();
     }
+    S.saveWanted = 0; saveGame();
     publishNow();
     await loadGames(true);
   } catch (e) {

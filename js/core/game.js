@@ -11,7 +11,7 @@ import { minStamp, randomId } from './util.js';
 export function freshGame(keep = {}) {
   return {
     pos: keep.pos || 'ABW', match: keep.match || null, startelf: true, stints: [{ from: 0, to: null }],
-    clock: { offset: 0, startedAt: null }, ended: false, events: [], nextId: 1, subs: []
+    clock: { offset: 0, startedAt: null }, ended: false, events: [], nextId: 1, subs: [], created: Date.now(), lgm: {}
   };
 }
 /* Gespeicherten Stand prüfen und reparieren. Nie Spieler oder das Spiel verwerfen: Unbekannte Spieler/Vereine
@@ -41,13 +41,16 @@ function loadGame() {
 export const isRunning = s => !!(s && s.match && !(s.ended && (s.squad ? s.squad.every((x, i) => (i === s.cur ? s.saved : x.saved)) : s.saved)));
 export const store = { S: loadGame() || freshGame() };
 /* hooks.save läuft nach jedem Speichern (Mitbuch-Modus: Änderungen weitergeben) */
-export const hooks = { save: null };
-export function saveGame() {
+export const hooks = { save: null, journal: null };
+/* opts.keepAt: Zeitpunkt der letzten Aktivität nicht anfassen (beim Wiederherstellen/Ersetzen) */
+export function saveGame(opts = {}) {
   if (isMulti()) store.S.squad[store.S.cur] = extract(store.S);
   /* Mitbucher arbeiten auf einer Kopie des fremden Spiels – das eigene Spiel im Speicher bleibt unberührt */
   /* Jeder Stand bekommt eine laufende Nummer (rev) – beim Start gewinnt der neueste aus Handy-Speicher, IndexedDB oder Sicherung */
   if (!store.S.remote) {
     store.S.rev = (store.S.rev || 0) + 1;
+    if (!opts.keepAt || !store.S.at) store.S.at = Date.now();
+    if (hooks.journal) try { hooks.journal(); } catch (e) {}
     const json = JSON.stringify(store.S);
     try { localStorage.setItem(KEYS.game, json); } catch (e) {}
     vaultSet('game', json);
@@ -61,7 +64,7 @@ export function reloadGame() { store.S = loadGame() || freshGame(); applyMatchNa
    Gemeinsam: Uhr, Gegner, Spielort, Mannschaft, Spielende. Pro Spieler: Position, Startelf, Einsatzzeiten,
    Aktionen, Wechsel, Halbzeit-Marke, eigene Spiel-ID und ob er schon gespeichert ist.
    Der gerade gewählte Spieler liegt wie bisher direkt in store.S, die anderen in store.S.squad. */
-const SLOT_KEYS = ['pos', 'startelf', 'stints', 'events', 'subs', 'nextId', 'h2Id', 'uid', 'saved', 'mfp'];
+const SLOT_KEYS = ['pos', 'startelf', 'stints', 'events', 'subs', 'nextId', 'h2Id', 'uid', 'saved', 'mfp', 'lgm'];
 /* Team-Tor/Gegentor ohne Punkte (Spieler nicht auf dem Platz): zählt fürs Ergebnis, erscheint aber nirgends */
 export const silentGoal = e => (e.key === 'tg' || e.key === 'cg') && !e.pts;
 export const MAX_SQUAD = 15;
@@ -78,7 +81,7 @@ export function load(S, o) {
 }
 /* Neuer Spieler-Eintrag für den Kader eines Spiels */
 export function newSlot(p, pos, uid) {
-  return { p, pf: PL[p] && PL[p].guest && PL[p].foto ? PL[p].foto : null, pos, startelf: true, stints: [{ from: 0, to: null }], events: [], subs: [], nextId: 1, h2Id: null, uid, saved: false };
+  return { p, pf: PL[p] && PL[p].guest && PL[p].foto ? PL[p].foto : null, pos, startelf: true, stints: [{ from: 0, to: null }], events: [], subs: [], nextId: 1, h2Id: null, uid, saved: false, lgm: {} };
 }
 /* Spieler nachträglich ins laufende Spiel holen (vergessen oder spontan dabei).
    mode: 'start' = seit Anpfiff auf dem Platz, 'bench' = auf der Bank, 'in' = jetzt eingewechselt.
@@ -152,7 +155,7 @@ export function squadInfo() {
   return eachPlayer(i => ({ i, p: store.S.match.p, t: total(), on: onField(), started: !!store.S.stints.length, saved: !!store.S.saved }));
 }
 export const allSaved = () => (isMulti() ? store.S.squad.every((x, i) => (i === store.S.cur ? store.S.saved : x.saved)) : !!store.S.saved);
-export function replaceGame(next) { next.rev = Math.max(next.rev || 0, store.S.rev || 0); store.S = next; saveGame(); }
+export function replaceGame(next) { next.rev = Math.max(next.rev || 0, store.S.rev || 0); store.S = next; saveGame({ keepAt: true }); }
 
 /* Eigene Bilder von Gastspielern / eigenen Gegnern an die (temporären) Einträge hängen */
 export function applyMedia(p, o, pf, of) {
@@ -173,6 +176,15 @@ export function applyMatchNames() {
 }
 export const isHome = () => !!(store.S.match && store.S.match.home);
 export const scoreText = (sc, home) => (home ? sc.us + ' : ' + sc.them : sc.them + ' : ' + sc.us);
+
+/* Spiel beenden: Uhr bei atSec (Standard: jetzt) anhalten, alle Spieler vom Platz, Spielende setzen */
+export function endGame(atSec) {
+  const S = store.S, el = Math.max(0, atSec != null ? atSec : elapsed());
+  S.clock = { offset: el, startedAt: null };
+  eachPlayer(() => { const P = store.S, l = P.stints[P.stints.length - 1]; if (l && l.to === null) l.to = Math.max(l.from, el); });
+  S.ended = true; S.ht = false;
+  saveGame();
+}
 
 /* ---------- Aktionskatalog ---------- */
 export const ACT = {
@@ -197,9 +209,11 @@ export function onField() {
   return !!(l && l.to === null);
 }
 export function started() { const S = store.S; return S.ended || S.clock.startedAt !== null || S.clock.offset > 0 || S.events.length > 0; }
+/* Spielzeit höchstens 100 Minuten (90 + Nachspielzeit) – auch wenn niemand die Uhr stoppt */
+export const MAX_MIN = 100;
 export function playedSec() {
   const el = elapsed();
-  return Math.max(0, store.S.stints.reduce((s, x) => s + ((x.to === null ? el : x.to) - x.from), 0));
+  return Math.min(MAX_MIN * 60, Math.max(0, store.S.stints.reduce((s, x) => s + ((x.to === null ? el : x.to) - x.from), 0)));
 }
 export const minPlayed = () => Math.floor(playedSec() / 60);
 
@@ -229,7 +243,8 @@ export function startLine() {
 export function endLines() {
   const S = store.S, out = [], m = minPlayed(), sc = score(), r = Math.ceil(playedSec() / 60) + '’';
   if (!S.ended || !S.stints.length) return out;
-  const mb = Math.floor(m / 10) + (m >= 90 ? 1 : 0);
+  /* Minutenbonus höchstens 10 (9 × 10 Minuten + 1 für die volle Spielzeit) */
+  const mb = Math.min(10, Math.floor(m / 10) + (m >= 90 ? 1 : 0));
   if (sc.them === 0 && mb > 0) {
     const v = CLEAN_SHEET[S.pos] || 2;
     out.push({ l: 'Zu null', h: '+' + v + ' je 10 Minuten, +' + v + ' bei voller Spielzeit', p: mb * v, r });

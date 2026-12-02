@@ -20,6 +20,9 @@ import { initMvp } from './ui/mvp.js';
 import { startTraffic } from './services/traffic.js';
 import { restoreOnStart, startBackup } from './services/backup.js';
 import { offerRestore } from './ui/restore.js';
+import { startJournal } from './services/journal.js';
+import { startGuard } from './services/guard.js';
+import { saveNow } from './ui/live.js';
 import { loadRoster, loadSchedule } from './services/api.js';
 import { consumeRedirect, isLoggedIn, refreshAdminFlag, onAuthChange } from './services/auth.js';
 
@@ -98,12 +101,21 @@ startPublisher();
 startViewer();
 startTraffic();
 
+/* Verlauf aller Buchungen (vor dem ersten Speichern einschalten) */
+startJournal();
+
 /* Spielstand absichern: beim Start den neuesten Stand nehmen (Handy/IndexedDB/Supabase), danach laufend sichern */
 restoreOnStart({
   onRestored: () => { toast('Spiel wiederhergestellt'); show(store.S.manual && !store.S.ended ? 'edit' : 'home'); },
   offer: offerRestore
 });
 startBackup();
+/* Vergessene Spiele automatisch beenden und speichern, nach 12 Std. Ungespeichertes löschen */
+startGuard({
+  save: () => saveNow(),
+  ended: () => { toast('Spiel automatisch beendet'); if (nav.current === 'edit' || nav.current === 'home') show('home'); },
+  discarded: () => { toast('Altes Spiel gelöscht'); if (['edit', 'home'].includes(nav.current)) show('start', { tab: true }); }
+});
 
 /* Sekundentakt für Uhr und Live-Status */
 setInterval(() => {

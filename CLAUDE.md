@@ -83,6 +83,14 @@ Erklärzeilen unter Optionen). Beschriftungen knapp halten; Erklärungen gehöre
   Beim Start: IndexedDB neuer → still übernehmen; sonst kein laufendes Spiel, aber Sicherung < 8 Std. → Blatt „Laufendes Spiel gefunden“
   (`js/ui/restore.js`). `normalizeGame` (game.js) wirft nie Spieler/Spiel weg (unbekannte IDs = vorläufiger Eintrag, `active: false`).
   Diagnose der letzten Starts im Admin-Bereich (`KEYS.diag`). Keine `navigator.storage.persist()`-Abfrage (Wunsch des Nutzers).
+- Spielende/Absicherung (seit v4.12, `js/services/guard.js`): „Abpfiff & speichern“ beendet und speichert in einem Schritt
+  (`endGame` in game.js, `saveNow` in ui/live.js); vor dem Anpfiff „Abbrechen“, danach unauffällig „Spiel löschen“.
+  Wächter (Start, alle 30 s, beim Zurückholen): 60 Min. ohne Buchung (`S.at`) oder Uhr ≥ 120' → automatischer Abpfiff
+  (Uhr auf Stand der letzten Buchung) + Speichern (`S.saveWanted`, wird wiederholt); nach 12 Std. (`S.created`) nicht gespeichert → gelöscht.
+- Verlauf aller Buchungen (`js/services/journal.js`, Tabelle `buchungen`, Migration 015, nur anhängen, lesen nur Admin):
+  nach jedem `saveGame` (`hooks.journal`) Vergleich mit Slot-Feld `lgm` → 'add'/'del'/'move', dazu start/end/save/discard
+  und 'fix' (Korrekturen in match.js/hof.js). Schlange in localStorage + IndexedDB, alle 5 s gesammelt gesendet.
+  Ansicht im Admin-Bereich („Verlauf aller Buchungen“, `js/ui/journal.js`, mit „Kopieren“ als Text).
 - Nachtrag mit mehreren Spielern (nur Admin): Datum, Dauer, Ergebnis gemeinsam (`S.mf`), Einwechslung/Auswechslung/Tore mit ihm je Spieler (`S.mfp`, Slot-Feld).
 - Spiel-Detail: „Korrekturen (n)“ öffnet ein eigenes Blatt (Ansicht `corr`, Overlay über `match`).
   Admin: „Spiel löschen“ steht unauffällig unten im Korrektur-Modus (mit Rückfrage). „Eingetragen von …“ aus Spalte
@@ -120,7 +128,7 @@ Erklärzeilen unter Optionen). Beschriftungen knapp halten; Erklärungen gehöre
   Vor neuen Klassennamen per `grep` prüfen, dass es sie noch nicht gibt – Kollisionen haben schon die Startseite verbreitert.
 
 ## Datenbank (Supabase)
-Tabellen: `spiele` (gespeicherte Spiele inkl. `events` jsonb), `kader`, `admins`, `spielplan`, `spieler_konten`, `live_spiele`, `spiel_sicherung`
+Tabellen: `spiele` (gespeicherte Spiele inkl. `events` jsonb), `kader`, `admins`, `spielplan`, `spieler_konten`, `live_spiele`, `spiel_sicherung`, `buchungen`
 (Schreibrecht per Geräte-Schlüssel im Header `x-live-key`, nur Hash gespeichert). Storage-Bucket `kickbase`.
 - Schemaänderungen als neue Datei `supabase/migrations/0NN_name.sql` (fortlaufend nummeriert, idempotent mit `if not exists` /
   `drop policy if exists`). Der Nutzer führt sie selbst im Supabase-SQL-Editor aus – im PR/Antwort ausdrücklich darauf hinweisen.
@@ -148,6 +156,7 @@ Tabellen: `spiele` (gespeicherte Spiele inkl. `events` jsonb), `kader`, `admins`
 - Punkte-/Marktwertregeln orientieren sich an Kickbase. Punkte werden beim Buchen gespeichert (neue Regeln gelten
   nur für neue Spiele), Marktwert und Anzeige werden aus allen Spielen neu berechnet – vorher klären, ob rückwirkend gewollt.
 - Festgelegte Regeln: Zu null wächst wie der Minutenbonus (je 10 Min. × Positionswert, ohne 45-Min.-Grenze).
+  Spielzeit höchstens 100' (`MAX_MIN`), Minutenbonus höchstens 10 (damit auch Zu null höchstens 10 × Positionswert).
   Live gebuchte Spieler ohne Einsatzminuten werden nicht gespeichert und nicht angezeigt; Nachträge immer.
   Tore ohne Punkte (Spieler nicht auf dem Platz) erscheinen nirgends.
 - Code-Stil: kompakt, 2 Leerzeichen, einfache Anführungszeichen, deutsche Kommentare; HTML-Strings mit `esc()` escapen.
