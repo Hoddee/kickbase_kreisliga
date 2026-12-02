@@ -114,7 +114,7 @@ function initUpdates() {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadController) return; pending = true; reload(); });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      if (document.visibilityState === 'visible') { if (reg) reg.update().catch(() => {}); }
       else reload();
     });
   }).catch(() => {});

@@ -8,6 +8,8 @@ import { ICON } from '../core/icons.js';
 import { recordTeam, scoreText } from '../core/game.js';
 import { pickerGroups, pointsFor, wasSubbedIn, insertAction, recount, corrections, hasCorrections, settle, scoreBase, scoreOrig, onField, didPlay } from '../core/correct.js';
 import { games, loadEvents, cachedEvents, updateGame, rememberEvents, deleteGame, forgetEvents } from '../services/api.js';
+import { logFix } from '../services/journal.js';
+import { recorderName } from './setup.js';
 import { canManage, isAdmin } from '../services/auth.js';
 import { registerView, show, back, nav } from '../router.js';
 import { bindSheet } from './sheet.js';
@@ -138,7 +140,15 @@ async function saveFix() {
   const g = rec(), ev = fix.ev, n = recount(ev);
   fix.busy = true; render(true);
   try {
+    const before = cachedEvents(g.uid) || [], oldUs = g.us, oldThem = g.them;
     const row = await updateGame(g.uid, { events: ev, points: n.points, goals: n.goals, assists: n.assists, us: fix.us, them: fix.them });
+    /* Verlauf: was die Korrektur geändert hat (Vergleich über Aktion, Minute und Name) */
+    const by = recorderName() || '', key = e => e.k + '|' + e.t + '|' + e.l;
+    const had = (list, f) => { const m = new Map(); for (const e of list) if (f(e)) m.set(key(e), (m.get(key(e)) || 0) + 1); return m; };
+    const fresh = (f, art) => { const m = had(before, f); for (const e of ev) if (f(e)) { const n = m.get(key(e)) || 0; if (n) m.set(key(e), n - 1); else logFix(g, art, e, by); } };
+    fresh(e => e.c && !e.x, 'nachgetragen');
+    fresh(e => e.x && !e.ax && !e.c, 'entfernt');
+    if (oldUs !== fix.us || oldThem !== fix.them) logFix(g, 'Ergebnis ' + oldUs + ':' + oldThem + ' → ' + fix.us + ':' + fix.them, { l: 'Ergebnis' }, by);
     for (const f of ['points', 'goals', 'assists', 'us', 'them', 'updated_at']) if (row[f] != null) g[f] = row[f];
     rememberEvents(g.uid, ev);
     fix.on = false; fix.ev = null; fix.pick = false;

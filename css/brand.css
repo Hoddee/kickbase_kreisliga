@@ -565,3 +565,22 @@ body.onehand #quick { display: none !important; }
 .rsd ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
 .rsd li { display: grid; grid-template-columns: 82px 1fr; gap: 8px; color: var(--muted); }
 .rsd li b { display: inline; margin: 0; font: inherit; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.end-del { display: block; margin: 16px auto 0; color: #ff8a82; }
+
+/* ---------- Verlauf aller Buchungen (js/ui/journal.js) ---------- */
+.jr-open { margin: 12px 0 0; min-height: 48px; }
+.jr-top { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.jr-top b { font: 700 13px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.jr { list-style: none; margin: 0 0 16px; padding: 0; font-size: 13.5px; }
+.jr li { display: grid; grid-template-columns: 62px 104px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.jr-d { color: var(--muted2); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.jr-n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jr-l b { font: 800 14px var(--font-display); }
+.jr-l em { font-style: normal; color: var(--muted); }
+.jr-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: var(--raised); color: var(--muted); font: 600 11px var(--font-body); font-style: normal; }
+.jr-tag.del { background: rgba(var(--live-rgb), .16); color: #ff8a82; }
+.jr-tag.fix { background: rgba(237, 137, 40, .16); color: #f0a24f; }
+.jr-del .jr-l > b, .jr-del .jr-l { text-decoration: line-through; text-decoration-color: rgba(255, 138, 130, .7); }
+.jr-del .jr-tag { text-decoration: none; }
+.jr-sys { color: var(--muted); }
+.jr-sys .jr-n { font-weight: 500; }

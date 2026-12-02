@@ -7,6 +7,7 @@ import { TEAMS } from '../data/schedule.js';
 import { CAT, scoreText, recordTeam } from '../core/game.js';
 import { marketOf, byDate } from '../core/market.js';
 import { games, loadGames, loadEvents, cachedEvents, forgetEvents, updateGame, deleteGame, loadAllEvents } from '../services/api.js';
+import { logFix } from '../services/journal.js';
 import { isAdmin, canManage } from '../services/auth.js';
 import { ICON } from '../core/icons.js';
 import { avatar, nameWithStatus, rowLi, rowsFromRecord, whistleLi, areaBars, gameRow, skeleton } from './components.js';
@@ -278,7 +279,10 @@ async function saveEdit(form) {
     us: +f.get('us'), them: +f.get('them'), minutes: +f.get('minutes'), points: +f.get('points')
   };
   try {
+    const changed = Object.keys(patch).filter(k => k !== 'played_at' && String(g[k]) !== String(patch[k])).map(k => k + ' ' + g[k] + '→' + patch[k]);
+    if (patch.played_at.slice(0, 10) !== String(g.played_at).slice(0, 10)) changed.unshift('Datum ' + String(g.played_at).slice(0, 10) + '→' + patch.played_at.slice(0, 10));
     const row = await updateGame(uid, patch);
+    if (changed.length) logFix(g, ('Spieldaten: ' + changed.join(', ')).slice(0, 120), { l: 'Spieldaten', p: patch.points }, '');
     Object.assign(g, row);
     ui.edit = false; toast('Gespeichert');
   } catch (e) { toast('Speichern fehlgeschlagen: ' + e.message, 'bad'); }

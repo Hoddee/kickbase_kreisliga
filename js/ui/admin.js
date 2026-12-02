@@ -10,6 +10,7 @@ import { login, logout, signup, currentUser, isLoggedIn, isAdmin, myAccount, myP
 import { cutout } from '../core/cutout.js';
 import { pushSupported, pushState, pushOn, pushOff } from '../services/push.js';
 import { diagHtml } from './restore.js';
+import { openJournal } from './journal.js';
 import { rest, loadRoster, updatePlayer, insertPlayer, uploadPhoto, games, loadAccounts, decideAccount, loadSchedule, saveFixture, deleteFixture } from '../services/api.js';
 import { openProfile } from './profile.js';
 import { showIntro, showBookingTour } from './intro.js';
@@ -242,7 +243,7 @@ function adminHtml() {
     '<div class="tiles">' +
       '<button type="button" class="tile" data-adm="manual">' + ICON.plus + '<b>Spiel nachtragen</b></button>' +
       '<button type="button" class="tile" data-nav="hof">' + ICON.trophy + '<b>Spiele verwalten</b></button>' +
-    '</div>' + trafficHtml() + '<div id="diagCard"></div>' + (myPlayer() && PL[myPlayer()] ? '<button type="button" class="pcard" data-adm="my-area">' + avatar(myPlayer()) + '<span><small>Mein Bereich</small><b>' + esc(fullName(PL[myPlayer()])) + '</b></span><span class="chev">›</span></button>' : '') +
+    '</div>' + trafficHtml() + '<button type="button" class="btn full jr-open" data-adm="journal">Verlauf aller Buchungen</button><div id="diagCard"></div>' + (myPlayer() && PL[myPlayer()] ? '<button type="button" class="pcard" data-adm="my-area">' + avatar(myPlayer()) + '<span><small>Mein Bereich</small><b>' + esc(fullName(PL[myPlayer()])) + '</b></span><span class="chev">›</span></button>' : '') +
     accountsHtml() + scheduleHtml() +
     '<h2>Kader</h2>' +
     newPlayerHtml() +
@@ -387,6 +388,7 @@ export function initAdmin() {
     else if (k === 'mode-login') { ui.mode = 'login'; ui.msg = ''; }
     else if (k === 'mode-register') { ui.mode = 'register'; ui.msg = ''; }
     else if (k === 'intro') { showIntro(); return; }
+    else if (k === 'journal') { openJournal(() => render()); return; }
     else if (k === 'tourbook') { showBookingTour(); return; }
     else if (k === 'push-on' || k === 'push-off') {
       b.setAttribute('aria-checked', String(k === 'push-on')); /* Schalter springt sofort um */

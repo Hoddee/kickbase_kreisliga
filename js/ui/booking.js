@@ -6,7 +6,7 @@ import { POS_NAME, POS_ORDER } from '../data/players.js';
 import {
   store, saveGame, replaceGame, freshGame, names, isHome, scoreText, ACT, val, count, score, elapsed, onField, started,
   startLine, endLines, total, withMarkers, silentGoal, summaryText, isMulti, withPlayer, eachPlayer, allSaved,
-  addToSquad, squadIds, teamOf, MAX_SQUAD, bookGoal, mineAt
+  addToSquad, squadIds, teamOf, MAX_SQUAD, bookGoal, mineAt, endGame, applyMatchNames
 } from '../core/game.js';
 import { PL, PLAYER_LIST } from '../data/players.js';
 import { halftimeLi, subLi, avatar } from './components.js';
@@ -15,6 +15,9 @@ import { registerView, show, nav, rerender } from '../router.js';
 import { openSetup } from './setup.js';
 import { openGoal, closeGoal, initGoal } from './goal.js';
 import { shareLiveGame } from './watch.js';
+import { saveNow } from './live.js';
+import { logDiscard } from '../services/journal.js';
+import { publishNow } from '../services/live.js';
 import { bookingTourSeen, showBookingTour } from './intro.js';
 import { initOneHand, renderPad, oneHandBtn } from './onehand.js';
 import { initMit, hostCardHtml, helperCardHtml, lockBannerHtml, blocked } from './mit.js';
@@ -71,16 +74,20 @@ function settingsHtml(disabled) {
   return seg('Position', POS_ORDER.map(k => ['p' + k, POS_NAME[k]]), 'p' + S.pos) +
     seg('Spielort', [['homeY', 'Heim'], ['homeN', 'Auswärts']], isHome() ? 'homeY' : 'homeN');
 }
+/* Spielende: vor dem Anpfiff einfach abbrechen; danach „Abpfiff & speichern“ (speichert gleich mit) und unauffällig „Spiel löschen“ */
 function endHtml() {
-  const S = store.S;
+  const S = store.S, big = 'style="min-height:56px;font-size:16px"';
+  if (!S.manual && !started()) return '<h2>Spiel</h2><div class="duo" style="margin-top:0"><button type="button" class="btn" data-do="change">' + (isMulti() ? 'Spieler/Gegner ändern' : 'Spieler ändern') + '</button>' +
+    '<button type="button" class="btn danger" data-do="discard-yes">Abbrechen</button></div>';
   let h = '<h2>Spielende</h2>';
-  if (S.ended) h += allSaved() ? '' : '<button type="button" class="btn full" style="min-height:54px" data-do="reopen">Spiel wieder öffnen</button>';
-  else if (confirm.end) h += '<div class="duo" style="margin-top:0"><button type="button" class="btn primary" data-do="end-yes" style="min-height:54px">Ja, beenden</button><button type="button" class="btn" data-do="end-no" style="min-height:54px">Abbrechen</button></div>';
-  else h += '<button type="button" class="btn primary full" style="min-height:56px;font-size:16px" data-do="end">' + (S.manual ? 'Nachtrag abschließen' : 'Spiel beenden') + '</button>';
-  h += '<div class="duo">';
-  if (confirm.reset) h += '<button type="button" class="btn danger" data-do="reset-yes">' + (S.ended && !allSaved() ? 'Ohne Speichern weg' : 'Ja, neues Spiel') + '</button><button type="button" class="btn" data-do="reset-no">Abbrechen</button>';
-  else h += '<button type="button" class="btn danger"' + (started() ? ' style="grid-column:1/-1"' : '') + ' data-do="reset">Neues Spiel</button>' + (!started() ? '<button type="button" class="btn" data-do="change">' + (isMulti() ? 'Spieler/Gegner ändern' : 'Spieler ändern') + '</button>' : '');
-  return h + '</div>';
+  if (S.ended && allSaved()) return h + '<button type="button" class="btn primary full" ' + big + ' data-do="new">Neues Spiel</button>';
+  if (S.ended) h += '<button type="button" class="btn primary full" ' + big + ' data-do="save">Speichern</button><button type="button" class="btn full" style="margin-top:10px" data-do="reopen">Spiel wieder öffnen</button>';
+  else if (confirm.end) h += '<div class="duo" style="margin-top:0"><button type="button" class="btn primary" data-do="end-yes" style="min-height:56px">Ja, beenden</button><button type="button" class="btn" data-do="end-no" style="min-height:56px">Abbrechen</button></div>';
+  else h += '<button type="button" class="btn primary full" ' + big + ' data-do="end">' + (S.manual ? 'Nachtrag speichern' : 'Abpfiff & speichern') + '</button>';
+  h += confirm.reset
+    ? '<div class="duo"><button type="button" class="btn danger" data-do="discard-yes">Ja, löschen</button><button type="button" class="btn" data-do="reset-no">Abbrechen</button></div>'
+    : '<button type="button" class="lnk inline end-del" data-do="reset">Spiel löschen</button>';
+  return h;
 }
 
 /* ---------- Reiter "Spiel" (live) ---------- */
@@ -414,12 +421,16 @@ function doAct(what) {
     case 'end': confirm.end = true; render(); return;
     case 'end-no': confirm.end = false; render(); return;
     case 'end-yes':
-      if (!S.manual) { setClock(el, false); eachPlayer(() => setField(false)); }
-      S.ended = true; confirm.end = false; saveGame(); show('home'); return;
+      /* Abpfiff und gleich speichern */
+      confirm.end = false; S.saveWanted = 1;
+      if (S.manual) { S.ended = true; saveGame(); } else endGame(el);
+      show('home'); saveNow(); return;
+    case 'save': S.saveWanted = 1; saveGame(); show('home'); saveNow(); return;
+    case 'new': replaceGame(freshGame({ pos: S.pos })); openSetup(); return;
+    case 'discard-yes': discardGame(); return;
     case 'reopen': if (allSaved()) return; S.ended = false; break;
     case 'reset': confirm.reset = true; render(); return;
     case 'reset-no': confirm.reset = false; render(); return;
-    case 'reset-yes': replaceGame(freshGame({ pos: S.pos })); confirm.reset = false; openSetup(); return;
     case 'pTW': case 'pABW': case 'pMIT': case 'pANG': S.pos = what.slice(1); break;
     case 'homeY': S.match.home = true; break;
     case 'homeN': S.match.home = false; break;
@@ -536,6 +547,17 @@ export function initBooking() {
     tab = b.getAttribute('data-tab'); confirm.end = false; confirm.reset = false; query = '';
     render(); window.scrollTo(0, 0);
   });
+}
+
+/* Spiel verwerfen: alles weg (Live-Stand und Sicherung räumen sich beim nächsten Durchlauf selbst auf), zurück zur Liga */
+function discardGame() {
+  const S = store.S;
+  if (started() || S.manual) logDiscard('von Hand');
+  confirm.reset = false;
+  replaceGame(freshGame({ pos: S.pos }));
+  applyMatchNames(); publishNow(); buzz(12);
+  toast('Spiel gelöscht');
+  show('start', { tab: true });
 }
 
 /* Startet den Nachtrag-Modus für ein neues Spiel */
