@@ -56,6 +56,11 @@ function diff() {
     for (const k of Object.keys(P.lgm)) if (!now.has(k)) dels.push({ p: P.match.p, k, v: P.lgm[k] });
     P.lgm = snap(P.events);
   });
+  /* Gleiche Aktion beim selben Spieler weg und wieder da (Tor-Assistent baut seine Buchungen bei jedem Tipp neu) → keine Änderung */
+  for (let i = adds.length - 1; i >= 0; i--) {
+    const a = adds[i], j = dels.findIndex(d => d.p === a.p && d.v[0] === a.v[0] && d.v[1] === a.v[1] && d.v[2] === a.v[2] && d.v[3] === a.v[3]);
+    if (j >= 0) { adds.splice(i, 1); dels.splice(j, 1); }
+  }
   for (const a of adds) {
     const v = a.v, team = v[0] === 'tg' || v[0] === 'cg';
     if (team) { if (S.manual || grpSeen.has('+' + (v[4] || a.k))) continue; grpSeen.add('+' + (v[4] || a.k)); out.push(entry('add', { ts: v[5], f: teamGoal(v) })); continue; }

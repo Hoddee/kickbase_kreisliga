@@ -36,6 +36,11 @@ const L = require('./lib.js');
   console.log('Zuletzt:', await p.$$eval('#undoTx .rbc', e => e.map(x => x.textContent).join(' | ')), '| Spieler:', ((await S()).squad || []).length);
   await chip('Flanke'); await c('[data-rb-del]'); await p.waitForTimeout(150);               // Flanke löschen
   await chip('Ecke'); await c('[data-rb-to="1"]'); await p.waitForTimeout(150);              // Ecke → Krauss
+  /* Tor über den Assistenten: Torschütze, dann Vorlage → im Verlauf nur hinzugefügt, nichts „gelöscht“ */
+  await c('.tabs [data-tab="spiel"]'); await p.waitForTimeout(200); await c('#edit [data-k="tg"]'); await p.waitForTimeout(400);
+  await c('[data-ga="sc:0"]'); await p.waitForTimeout(150); await c('[data-ga="sb:sot"]'); await p.waitForTimeout(150); await c('[data-ga="next"]'); await p.waitForTimeout(300);
+  await c('[data-ga="as:1"]'); await p.waitForTimeout(150); await c('[data-ga="done"]'); await p.waitForTimeout(300);
+  await c('.tabs [data-tab="att"]'); await p.waitForTimeout(200);
   await flush();
   console.log('Verlauf:', show(log));
 
