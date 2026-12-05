@@ -4,7 +4,7 @@
    Empfangen: Alle anderen holen die Liste einmal und bekommen Änderungen danach sofort über Supabase Realtime
    (WebSocket). Fällt die Verbindung weg, wird nachgeladen, bis sie wieder steht. */
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
-import { rest, num, str, okId, okFoto } from './api.js';
+import { rest, num, str, okId, okRef, okFoto } from './api.js';
 import { countBytes } from './traffic.js';
 import { vaultGet, vaultSet } from '../core/vault.js';
 import { PL } from '../data/players.js';
@@ -115,10 +115,10 @@ const fresh = r => r && okId(r.uid) && r.data && r.data.v === 1 && Date.now() - 
 function cleanLive(d) {
   const c = d.clock || {};
   return {
-    v: 1, gid: okId(d.gid), i: num(d.i), n: num(d.n, 1), p: okId(d.p), nm: str(d.nm, 40), vn: str(d.vn, 40), pf: okFoto(d.pf), of: okFoto(d.of),
-    pos: str(d.pos, 4), team: okId(d.team), opp: okId(d.opp), home: !!d.home, us: num(d.us), them: num(d.them), t: num(d.t),
+    v: 1, gid: okId(d.gid), i: num(d.i), n: num(d.n, 1), p: okRef(d.p), nm: str(d.nm, 40), vn: str(d.vn, 40), pf: okFoto(d.pf), of: okFoto(d.of),
+    pos: str(d.pos, 4), team: okRef(d.team), opp: okRef(d.opp), home: !!d.home, us: num(d.us), them: num(d.them), t: num(d.t),
     ended: !!d.ended, h2: !!d.h2, ht: !!d.ht, clock: { el: num(c.el), run: !!c.run, at: num(c.at, Date.now()) },
-    by: str(d.by, 40) || null, byP: okId(d.byP), tn: str(d.tn, 40), on: str(d.on, 40),
+    by: str(d.by, 40) || null, byP: okRef(d.byP), tn: str(d.tn, 40), on: str(d.on, 40),
     rows: (Array.isArray(d.rows) ? d.rows : []).slice(0, 400).filter(r => r && typeof r === 'object').map(r =>
       r.ht ? { ht: 1 } : r.sub ? { sub: { o: r.sub.o === 'out' ? 'out' : 'in', t: num(r.sub.t) } }
         : { p: r.p == null ? null : num(r.p), l: str(r.l), r: str(r.r, 8), id: typeof r.id === 'number' ? num(r.id) : str(String(r.id || ''), 12) })

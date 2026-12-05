@@ -105,17 +105,18 @@ startTraffic();
 startJournal();
 
 /* Spielstand absichern: beim Start den neuesten Stand nehmen (Handy/IndexedDB/Supabase), danach laufend sichern */
-restoreOnStart({
+const restored = restoreOnStart({
   onRestored: () => { toast('Spiel wiederhergestellt'); show(store.S.manual && !store.S.ended ? 'edit' : 'home'); },
   offer: offerRestore
-});
+}).catch(() => {});
 startBackup();
 /* Vergessene Spiele automatisch beenden und speichern, nach 12 Std. Ungespeichertes löschen */
-startGuard({
+/* erst nach der Wiederherstellung: sonst könnte ein veralteter Stand automatisch beendet und gespeichert werden */
+restored.then(() => startGuard({
   save: () => saveNow(),
   ended: () => { toast('Spiel automatisch beendet'); if (nav.current === 'edit' || nav.current === 'home') show('home'); },
   discarded: () => { toast('Altes Spiel gelöscht'); if (['edit', 'home'].includes(nav.current)) show('start', { tab: true }); }
-});
+}));
 
 /* Sekundentakt für Uhr und Live-Status */
 setInterval(() => {

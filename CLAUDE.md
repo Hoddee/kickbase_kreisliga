@@ -140,6 +140,10 @@ Tabellen: `spiele` (gespeicherte Spiele inkl. `events` jsonb), `kader`, `admins`
   einschränken, nicht ungefragt vorschlagen. Schutz vor eingeschleustem Code: Daten aus `spiele` und `live_spiele` werden beim
   Laden geprüft (`cleanGame`/`cleanEvents` in `api.js`, `cleanLive` in `live.js`: Zahlen erzwingen, IDs prüfen), `fmt()` macht
   immer eine Zahl, Texte immer mit `esc()`. Neue Felder aus der DB dort mit aufnehmen.
+  Spieler-/Vereins-IDs mit `okRef` prüfen (nicht `okId`): Gastspieler `gast:<Verein>:<Name>` und eigene Vereine `x:<Name>` enthalten
+  Doppelpunkt/Leerzeichen – mit `okId` fielen ihre Spiele beim Laden heraus (Dez. 2026).
+- Gastspieler und eigene Vereine bleiben auswählbar: `knownGuests`/`knownClubs` in setup.js lesen sie aus den gespeicherten Spielen
+  (keine eigene Tabelle). Gast eines neuen Vereins: „Anderer Verein …“ → `gast:x:<Verein>:<Name>` (Verein bis zum letzten Doppelpunkt).
 - Bild-Traffic sparsam halten (Supabase-Limit): feste Bilder liegen im Repo unter `assets/img` als WebP
   (`p/` Spielerfotos 600×830, `p/s/` Vorschau 128 px, `c/` Wappen). Neue Spieler-ID dann in `LOCAL_PHOTOS`
   (`js/data/players.js`) eintragen und in der DB `foto` auf NULL lassen. Wird ein vorhandenes Bild ersetzt, `IMG` in `sw.js` hochzählen.
