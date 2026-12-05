@@ -176,7 +176,7 @@ function html() {
   for (const clubId of clubIds) {
     const c = CL[clubId], players = active.filter(p => p.c === clubId);
     if (!players.length) continue;
-    h += '<div class="grp"><img src="' + esc(crestUrl(c.id)) + '" alt=""><span>Kreisliga ' + c.lg + ' · ' + esc(c.n) + '</span></div><div class="plist">' + players.map(playerRow).join('') + '</div>';
+    h += '<div class="grp"><img src="' + esc(crestUrl(c.id)) + '" alt=""><span>' + (c.lg ? 'Kreisliga ' + c.lg + ' · ' : '') + esc(c.n) + '</span></div><div class="plist">' + players.map(playerRow).join('') + '</div>';
   }
   h += guestHtml();
   return h + matchHtml();
@@ -195,18 +195,7 @@ function matchHtml() {
   return h;
 }
 
-/* Gastspieler und eigene Vereine, die schon mal in einem gespeicherten Spiel waren – bleiben so dauerhaft auswählbar
-   (auf jedem Handy, ohne eigene Tabelle). Neueste zuerst, mit dem zuletzt hochgeladenen Foto/Wappen. */
-function knownGuests() {
-  const seen = new Map();
-  for (const g of (games.list || []).slice().sort((a, b) => new Date(b.played_at) - new Date(a.played_at))) {
-    if (!isGuest(g.player) || seen.has(g.player) || !PL[g.player]) continue;
-    seen.set(g.player, 1);
-    if (g.player_foto && !PL[g.player].foto) PL[g.player].foto = g.player_foto;
-  }
-  for (const id of (sel.multi ? sel.ps : [sel.p])) if (isGuest(id) && PL[id] && !seen.has(id)) seen.set(id, 1);
-  return [...seen.keys()];
-}
+/* Eigene Vereine (x:…), die schon mal in einem gespeicherten Spiel waren – bleiben als Gegner/Verein auswählbar */
 function knownClubs() {
   const seen = new Map();
   for (const g of (games.list || []).slice().sort((a, b) => new Date(b.played_at) - new Date(a.played_at))) {
@@ -216,20 +205,21 @@ function knownClubs() {
   return [...seen.keys()];
 }
 
-/* Gastspieler: bleiben nach dem ersten gespeicherten Spiel in der Liste, optional mit Foto */
+/* Neuer Spieler (intern Gastspieler): nach dem ersten gespeicherten Spiel steht er ganz normal bei seiner Mannschaft.
+   Bis dahin erscheinen neu angelegte, gewählte Spieler hier. */
 function guestHtml() {
   let h = '';
-  const guests = knownGuests(), picked = id => (sel.multi ? sel.ps.includes(id) : sel.p === id);
-  if (guests.length) {
-    h += '<div class="grp"><span>Gastspieler</span></div><div class="plist">' + guests.map(id => '<button type="button" class="prow" data-pick="p:' + esc(id) + '" aria-pressed="' + picked(id) + '">' + avatar(id) +
-      '<span><b>' + esc(PL[id].n) + ' <i class="tag">Gast</i></b><span class="ps">' + esc((CL[PL[id].c] || {}).n || '') + '</span></span><span></span>' + checkMark(id) + '</button>').join('') + '</div>';
+  const fresh = (sel.multi ? sel.ps : [sel.p]).filter(id => isGuest(id) && PL[id] && !PLAYER_LIST.includes(PL[id]));
+  if (fresh.length) {
+    h += '<div class="grp"><span>Neu</span></div><div class="plist">' + fresh.map(id => '<button type="button" class="prow" data-pick="p:' + esc(id) + '" aria-pressed="true">' + avatar(id) +
+      '<span><b>' + esc(PL[id].n) + '</b><span class="ps">' + esc((CL[PL[id].c] || {}).n || '') + '</span></span><span></span>' + checkMark(id) + '</button>').join('') + '</div>';
   }
-  if (!forms.guest) return h + '<button type="button" class="add-row" data-pick="add-guest"><span class="plus">+</span><span>Neuer Gastspieler</span></button>';
+  if (!forms.guest) return h + '<button type="button" class="add-row" data-pick="add-guest"><span class="plus">+</span><span>Neuer Spieler</span></button>';
   const own = knownClubs();
   const opts = LEAGUES.map(lg => '<optgroup label="Kreisliga ' + lg + '">' + CLUB_LIST.filter(c => c.lg === lg).map(c => '<option value="' + c.id + '"' + (c.id === forms.gclub ? ' selected' : '') + '>' + esc(c.n) + '</option>').join('') + '</optgroup>').join('') +
     (own.length ? '<optgroup label="Weitere">' + own.map(id => '<option value="' + esc(id) + '"' + (id === forms.gclub ? ' selected' : '') + '>' + esc(CL[id].n) + '</option>').join('') + '</optgroup>' : '') +
     '<option value="__new"' + (forms.gclub === '__new' ? ' selected' : '') + '>Anderer Verein …</option>';
-  return h + '<form class="card inline-form" id="guestForm"><div class="fl">Gastspieler</div>' +
+  return h + '<form class="card inline-form" id="guestForm"><div class="fl">Neuer Spieler</div>' +
     '<label class="nf"><span>Name</span><input class="fi" name="name" maxlength="20" required autocomplete="off" placeholder="z. B. Max Muster" value="' + esc(forms.gname) + '"></label>' +
     '<label class="nf"><span>Verein</span><select class="fi" name="club">' + opts + '</select></label>' +
     (forms.gclub === '__new' ? '<label class="nf"><span>Name des Vereins</span><input class="fi" name="cname" maxlength="30" autocomplete="off" placeholder="z. B. TSV Musterstadt"></label>' : '') +

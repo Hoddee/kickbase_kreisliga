@@ -43,6 +43,12 @@ export const PL = new Proxy(playerBase, {
     return t[k];
   }
 });
+/* Gastspieler aus gespeicherten Spielen fest in die Liste aufnehmen – danach ganz normal bei seiner Mannschaft */
+export function adoptGuest(id) {
+  const p = PL[id];
+  if (p && p.guest && !PLAYER_LIST.includes(p)) PLAYER_LIST.push(p);
+  return p;
+}
 /* Neuen Stammspieler aus der Datenbank aufnehmen */
 export function addPlayer(p) {
   if (playerBase[p.id]) return playerBase[p.id];

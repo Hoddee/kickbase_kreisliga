@@ -101,7 +101,7 @@ function statsOf(id) {
   };
 }
 function cmpPicker() {
-  const me = PL[state.id], ok = p => p.id !== state.id && p.active !== false && !p.guest;
+  const me = PL[state.id], ok = p => p.id !== state.id && p.active !== false;
   const withGames = id => (games.list || []).some(g => g.player === id);
   const list = PLAYER_LIST.filter(ok).sort((a, b) => (withGames(b.id) - withGames(a.id)) || ((b.c === me.c) - (a.c === me.c)) || playerStats(b.id).sum - playerStats(a.id).sum);
   return '<div class="cmp-top"><button type="button" class="cmp-x" data-pf="cmp-x" aria-label="Zurück">‹</button><b>' + esc(me.n) + ' vergleichen mit</b></div>' +

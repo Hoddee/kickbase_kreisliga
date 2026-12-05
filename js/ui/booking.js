@@ -167,7 +167,7 @@ function addHtml() {
   const S = store.S, ids = squadIds();
   if (S.manual || ids.length >= MAX_SQUAD) return '';
   if (!add.open) return '<button type="button" class="add-row" data-do="add"><span class="plus">+</span><span>Spieler dazu<small>Vergessen oder spontan dabei · ' + ids.length + '/' + MAX_SQUAD + '</small></span></button>';
-  const team = teamOf(S.match), free = PLAYER_LIST.filter(p => p.active !== false && !p.guest && !ids.includes(p.id));
+  const team = teamOf(S.match), free = PLAYER_LIST.filter(p => p.active !== false && !ids.includes(p.id));
   const mine = free.filter(p => p.c === team), rest = free.filter(p => p.c !== team);
   const chip = p => '<button type="button" class="apk" data-do="ap:' + esc(p.id) + '" aria-pressed="' + (add.p === p.id) + '">' + avatar(p.id) + '<span>' + esc(p.n) + '</span></button>';
   let h = '<h2>Spieler dazu</h2><div class="card addc"><div class="apks">' + (mine.length ? mine : rest).map(chip).join('') +

@@ -94,13 +94,13 @@ export function sparkline(series) {
 }
 
 export const avatar = id => '<span class="hav"><img src="' + esc(photoUrl(id, true)) + '" alt="" loading="lazy" decoding="async"></span>';
-export const nameWithStatus = (id, label) => esc(label != null ? label : PL[id].n) + statusIcon(id) + (PL[id] && PL[id].guest ? ' <i class="tag">Gast</i>' : '');
+export const nameWithStatus = (id, label) => esc(label != null ? label : PL[id].n) + statusIcon(id);
 
 /* ---------- Wer trägt ein ----------
    Mit Spielerprofil (angemeldet oder Name passt zu einem Spieler): Foto, antippen = Profil; sonst Initialen. live = rote Marke */
 export function reporterHtml(name, pid, live) {
   if (!name) return '';
-  const p = pid && PL[pid] ? pid : (PLAYER_LIST.find(x => !x.guest && (fullName(x) === name || x.n === name)) || {}).id;
+  const p = pid && PL[pid] ? pid : (PLAYER_LIST.find(x => (fullName(x) === name || x.n === name)) || {}).id;
   const ini = name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   return '<div class="kl-rep' + (live ? ' live' : '') + '"' + (p ? ' role="button" tabindex="0" data-open="p:' + esc(p) + '"' : '') + '>' +
     (p ? avatar(p) : '<span class="kl-rep-i">' + esc(ini) + '</span>') +

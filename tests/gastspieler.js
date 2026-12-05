@@ -15,15 +15,19 @@ const L = require('./lib.js');
   console.log('Geladen:', list.join(' | '));
   await c('[data-tb="hof"]'); await p.waitForTimeout(1200);
   console.log('Ranking zeigt Mayer:', await p.evaluate(() => document.body.innerText.includes('Salomon Mayer') || document.body.innerText.includes('Mayer')));
+  await c('[data-tb="kader"]'); await p.waitForTimeout(800);
+  console.log('Kader zeigt Mayer:', await p.evaluate(() => document.getElementById('kaderBody').innerText.includes('Mayer')));
   await c('[data-tb="start"]'); await p.waitForTimeout(600); await c('[data-st="new"]'); await p.waitForTimeout(800);
-  const guests = await p.$$eval('#setupBody .prow', e => e.filter(x => x.querySelector('.tag')).map(x => x.innerText.replace(/\s+/g, ' ').trim()));
-  console.log('Gastspieler in der Auswahl:', guests.join(' | '));
+  /* Bekannte Gäste stehen ohne „Gast“ ganz normal bei ihrer Mannschaft */
+  console.log('Auswahl:', await p.evaluate(() => [...document.querySelectorAll('#setupBody .grp')].map(g => g.innerText.trim() + ': ' + [...g.nextElementSibling.querySelectorAll('.prow b')].map(b => b.innerText.trim()).filter(n => /Mayer|Traub|Probe/.test(n)).join(', ')).filter(x => !x.endsWith(': ')).join(' | ')));
+  console.log('„Gast“-Etikett irgendwo:', await p.evaluate(() => [...document.querySelectorAll('.tag')].some(x => /Gast/.test(x.textContent))));
   /* Mayer wählen → Gegnerauswahl zeigt den eigenen Gegner aus dem früheren Spiel */
   await c('[data-pick="p:gast:vfr:Salomon Mayer"]'); await p.waitForTimeout(400);
   if (await p.$('[data-pick="manual-opp"]')) { await c('[data-pick="manual-opp"]'); await p.waitForTimeout(300); }
   console.log('Eigener Gegner wählbar:', await p.$$eval('[data-pick="o:x:TSV Pokalstadt"]', e => e.length) === 1);
   /* Neuer Gast bei einem ganz neuen Verein */
   await c('[data-pick="add-guest"]'); await p.waitForTimeout(300);
+  console.log('Knopf:', await p.$eval('#guestForm .fl', e => e.textContent));
   await p.fill('#guestForm [name="name"]', 'Neu Gast'); await p.selectOption('#guestForm [name="club"]', '__new'); await p.waitForTimeout(300);
   await p.fill('#guestForm [name="cname"]', 'FC Irgendwo'); await p.evaluate(() => document.getElementById('guestForm').requestSubmit()); await p.waitForTimeout(800);
   console.log('Neuer Gast:', await p.evaluate(() => import('./js/data/players.js').then(m => { const id = 'gast:x:FC Irgendwo:Neu Gast'; return m.PL[id] ? m.PL[id].n + ' / Verein ' + m.PL[id].c : 'fehlt'; })));
