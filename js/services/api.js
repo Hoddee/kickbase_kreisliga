@@ -1,7 +1,7 @@
 /* Zugriff auf die Supabase-REST-Schnittstelle (Tabellen "spiele" und "kader") */
 import { SUPABASE_URL, SUPABASE_KEY, KEYS } from '../config.js';
 import { accessToken } from './auth.js';
-import { PL, PLAYER_LIST, addPlayer } from '../data/players.js';
+import { PL, PLAYER_LIST, addPlayer, isGuest, adoptGuest } from '../data/players.js';
 import { CL } from '../data/clubs.js';
 import { applyMedia } from '../core/game.js';
 import { applySchedule } from '../data/schedule.js';
@@ -73,6 +73,8 @@ export async function loadGames(force = false) {
     games.list = (Array.isArray(d) ? d : []).map(cleanGame).filter(g => g && PL[g.player] && CL[g.opp] && (g.minutes > 0 || g.manual));
     playerEventCache.clear();
     for (const g of games.list.slice().reverse()) applyMedia(g.player, g.opp, g.player_foto, g.opp_foto);
+    /* Gastspieler aus gespeicherten Spielen gehören ab jetzt ganz normal zu ihrer Mannschaft */
+    for (const g of games.list) if (isGuest(g.player)) adoptGuest(g.player);
   } catch (e) { games.error = true; games.failedAt = Date.now(); }
   games.busy = false;
   gameListeners.forEach(fn => fn());
