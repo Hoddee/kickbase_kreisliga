@@ -139,12 +139,15 @@ function oppPicker() {
   h += '<div class="seg full lgseg">' + LEAGUES.map(lg => '<button type="button" data-pick="lg:' + lg + '" aria-pressed="' + (sel.lg === lg) + '">Kreisliga ' + lg + '</button>').join('') + '</div>';
   const tiles = CLUB_LIST.filter(c => c.lg === sel.lg && c.id !== sel.team).map(c =>
     '<button type="button" class="otile" data-pick="o:' + c.id + '" aria-pressed="' + (sel.o === c.id) + '"><img src="' + esc(crestUrl(c.id)) + '" alt="" loading="lazy"><span>' + esc(c.n) + '</span></button>');
-  if (isCustomClub(sel.o)) tiles.unshift('<button type="button" class="otile" data-pick="o:' + esc(sel.o) + '" aria-pressed="true"><img src="' + esc(crestUrl(sel.o)) + '" alt=""><span>' + esc(CL[sel.o].n) + '</span></button>');
+  /* Eigene Gegner aus früheren Spielen (und der gerade gewählte) bleiben auswählbar */
+  const own = knownClubs().filter(id => id !== sel.team);
+  if (isCustomClub(sel.o) && !own.includes(sel.o)) own.unshift(sel.o);
+  tiles.unshift(...own.map(id => '<button type="button" class="otile" data-pick="o:' + esc(id) + '" aria-pressed="' + (sel.o === id) + '"><img src="' + esc(crestUrl(id)) + '" alt="" loading="lazy"><span>' + esc(CL[id].n) + '</span></button>'));
   tiles.push('<button type="button" class="otile add" data-pick="add-opp" aria-expanded="' + forms.opp + '"><span class="plus">+</span><span>Mannschaft hinzufügen</span></button>');
   h += '<div class="ogrid">' + tiles.join('') + '</div>';
   if (forms.opp) {
     h += '<form class="card inline-form" id="oppForm"><div class="fl">Eigener Gegner</div>' +
-      '<label class="nf"><span>Name (nur für dieses Spiel, z. B. Pokal)</span><input class="fi" name="name" maxlength="30" required autocomplete="off" placeholder="z. B. TSV Musterstadt" value="' + esc(forms.oname) + '"></label>' +
+      '<label class="nf"><span>Name</span><input class="fi" name="name" maxlength="30" required autocomplete="off" placeholder="z. B. TSV Musterstadt" value="' + esc(forms.oname) + '"></label>' +
       imageField('oimg', forms.oimg, 'Wappen hochladen') +
       (forms.err && forms.errFor === 'opp' ? '<div class="form-msg bad">' + esc(forms.err) + '</div>' : '') +
       '<div class="duo"><button type="submit" class="btn primary"' + (forms.busy ? ' disabled' : '') + '>' + (forms.busy ? 'Bitte warten …' : 'Übernehmen') + '</button><button type="button" class="btn" data-pick="close-forms">Abbrechen</button></div></form>';
@@ -192,19 +195,44 @@ function matchHtml() {
   return h;
 }
 
-/* Gastspieler: nur für dieses Spiel, optional mit Foto */
+/* Gastspieler und eigene Vereine, die schon mal in einem gespeicherten Spiel waren – bleiben so dauerhaft auswählbar
+   (auf jedem Handy, ohne eigene Tabelle). Neueste zuerst, mit dem zuletzt hochgeladenen Foto/Wappen. */
+function knownGuests() {
+  const seen = new Map();
+  for (const g of (games.list || []).slice().sort((a, b) => new Date(b.played_at) - new Date(a.played_at))) {
+    if (!isGuest(g.player) || seen.has(g.player) || !PL[g.player]) continue;
+    seen.set(g.player, 1);
+    if (g.player_foto && !PL[g.player].foto) PL[g.player].foto = g.player_foto;
+  }
+  for (const id of (sel.multi ? sel.ps : [sel.p])) if (isGuest(id) && PL[id] && !seen.has(id)) seen.set(id, 1);
+  return [...seen.keys()];
+}
+function knownClubs() {
+  const seen = new Map();
+  for (const g of (games.list || []).slice().sort((a, b) => new Date(b.played_at) - new Date(a.played_at))) {
+    const gc = isGuest(g.player) && PL[g.player] ? PL[g.player].c : null;
+    for (const id of [g.opp, g.team, gc]) if (isCustomClub(id) && CL[id] && !seen.has(id)) { seen.set(id, 1); if (id === g.opp && g.opp_foto) applyMedia(null, id, null, g.opp_foto); }
+  }
+  return [...seen.keys()];
+}
+
+/* Gastspieler: bleiben nach dem ersten gespeicherten Spiel in der Liste, optional mit Foto */
 function guestHtml() {
   let h = '';
-  const guests = (sel.multi ? sel.ps : [sel.p]).filter(isGuest);
+  const guests = knownGuests(), picked = id => (sel.multi ? sel.ps.includes(id) : sel.p === id);
   if (guests.length) {
-    h += '<div class="grp"><span>Gastspieler</span></div><div class="plist">' + guests.map(id => '<button type="button" class="prow" data-pick="p:' + esc(id) + '" aria-pressed="true">' + avatar(id) +
-      '<span><b>' + esc(PL[id].n) + ' <i class="tag">Gast</i></b><span class="ps">' + esc(CL[PL[id].c].n) + '</span></span><span></span>' + checkMark(id) + '</button>').join('') + '</div>';
+    h += '<div class="grp"><span>Gastspieler</span></div><div class="plist">' + guests.map(id => '<button type="button" class="prow" data-pick="p:' + esc(id) + '" aria-pressed="' + picked(id) + '">' + avatar(id) +
+      '<span><b>' + esc(PL[id].n) + ' <i class="tag">Gast</i></b><span class="ps">' + esc((CL[PL[id].c] || {}).n || '') + '</span></span><span></span>' + checkMark(id) + '</button>').join('') + '</div>';
   }
-  if (!forms.guest) return h + '<button type="button" class="add-row" data-pick="add-guest"><span class="plus">+</span><span>Gastspieler hinzufügen<small>nur für dieses Spiel</small></span></button>';
-  const opts = LEAGUES.map(lg => '<optgroup label="Kreisliga ' + lg + '">' + CLUB_LIST.filter(c => c.lg === lg).map(c => '<option value="' + c.id + '"' + (c.id === forms.gclub ? ' selected' : '') + '>' + esc(c.n) + '</option>').join('') + '</optgroup>').join('');
+  if (!forms.guest) return h + '<button type="button" class="add-row" data-pick="add-guest"><span class="plus">+</span><span>Neuer Gastspieler</span></button>';
+  const own = knownClubs();
+  const opts = LEAGUES.map(lg => '<optgroup label="Kreisliga ' + lg + '">' + CLUB_LIST.filter(c => c.lg === lg).map(c => '<option value="' + c.id + '"' + (c.id === forms.gclub ? ' selected' : '') + '>' + esc(c.n) + '</option>').join('') + '</optgroup>').join('') +
+    (own.length ? '<optgroup label="Weitere">' + own.map(id => '<option value="' + esc(id) + '"' + (id === forms.gclub ? ' selected' : '') + '>' + esc(CL[id].n) + '</option>').join('') + '</optgroup>' : '') +
+    '<option value="__new"' + (forms.gclub === '__new' ? ' selected' : '') + '>Anderer Verein …</option>';
   return h + '<form class="card inline-form" id="guestForm"><div class="fl">Gastspieler</div>' +
     '<label class="nf"><span>Name</span><input class="fi" name="name" maxlength="20" required autocomplete="off" placeholder="z. B. Max Muster" value="' + esc(forms.gname) + '"></label>' +
     '<label class="nf"><span>Verein</span><select class="fi" name="club">' + opts + '</select></label>' +
+    (forms.gclub === '__new' ? '<label class="nf"><span>Name des Vereins</span><input class="fi" name="cname" maxlength="30" autocomplete="off" placeholder="z. B. TSV Musterstadt"></label>' : '') +
     imageField('gimg', forms.gimg, 'Foto hochladen') +
     (forms.err && forms.errFor === 'guest' ? '<div class="form-msg bad">' + esc(forms.err) + '</div>' : '') +
     '<div class="duo"><button type="submit" class="btn primary"' + (forms.busy ? ' disabled' : '') + '>' + (forms.busy ? 'Bitte warten …' : 'Hinzufügen') + '</button><button type="button" class="btn" data-pick="close-forms">Abbrechen</button></div></form>';
@@ -314,7 +342,11 @@ export function initSetup() {
   });
   $('setup').addEventListener('change', e => {
     if (e.target.matches('[data-img]')) onImage(e.target);
-    else if (e.target.closest('#guestForm') && e.target.name === 'club') forms.gclub = e.target.value;
+    else if (e.target.closest('#guestForm') && e.target.name === 'club') {
+      forms.gclub = e.target.value;
+      const n = e.target.form.elements.name; forms.gname = n ? n.value : forms.gname;
+      if (forms.gclub === '__new') render();
+    }
   });
   $('setup').addEventListener('submit', async e => {
     e.preventDefault();
@@ -324,7 +356,13 @@ export function initSetup() {
       if (name.length < 2) { forms.err = 'Bitte einen Namen eingeben.'; forms.errFor = 'guest'; render(); return; }
       forms.busy = true; render();
       const path = await uploadIfAny('gimg');
-      const id = guestId(String(f.get('club')), name);
+      let club = String(f.get('club'));
+      if (club === '__new') {
+        const cn = String(f.get('cname') || '').trim().replace(/[:<>"]/g, '');
+        if (cn.length < 2) { forms.err = 'Bitte den Verein eintragen.'; forms.errFor = 'guest'; forms.busy = false; render(); return; }
+        club = customClubId(cn);
+      }
+      const id = guestId(club, name);
       if (path) { PL[id].foto = path; sel.pf = path; } else sel.pf = PL[id].foto || null;
       if (sel.multi) { if (!sel.ps.includes(id)) togglePick(id); }
       else { sel.p = id; sel.pos = 'MIT'; newPlayerTeam(PL[id].c); }
@@ -375,6 +413,7 @@ export function initSetup() {
     }
     if (k.startsWith('p:')) {
       const changed = sel.p !== v;
+      if (isGuest(v)) sel.pf = PL[v].foto || null;
       sel.p = v; sel.pos = PL[v].pos || 'ABW';
       if (changed) newPlayerTeam(defaultTeam(v));
       render(); scrollToOpp();
@@ -387,7 +426,7 @@ export function initSetup() {
       if (sel.o === sel.team) sel.o = null;
     }
     else if (k.startsWith('lg:')) sel.lg = k.slice(3);
-    else if (k.startsWith('o:')) sel.o = v;
+    else if (k.startsWith('o:')) { sel.o = v; sel.of = isCustomClub(v) ? (CL[v].f || null) : null; }
     else if (k.startsWith('h:')) sel.home = v === '1';
     else if (k.startsWith('s:')) sel.pos = v;
     render();

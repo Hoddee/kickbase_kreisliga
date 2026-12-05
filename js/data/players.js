@@ -29,7 +29,8 @@ export const GUEST_PREFIX = 'gast:';
 export const isGuest = id => typeof id === 'string' && id.startsWith(GUEST_PREFIX);
 export function guestId(clubId, name) { return GUEST_PREFIX + clubId + ':' + name.trim().replace(/\s+/g, ' ').slice(0, 20); }
 function guestFromId(id) {
-  const rest = id.slice(GUEST_PREFIX.length), i = rest.indexOf(':');
+  /* Verein bis zum letzten Doppelpunkt – auch eigene Vereine („x:Name“) als Verein eines Gastspielers */
+  const rest = id.slice(GUEST_PREFIX.length), i = rest.lastIndexOf(':');
   if (i < 1) return undefined;
   return { id, vn: '', n: rest.slice(i + 1), c: rest.slice(0, i), pos: 'MIT', mw: 500000, status: 'fit', guest: true, foto: '' };
 }

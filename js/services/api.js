@@ -32,13 +32,16 @@ export const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n
 export const str = (v, max = 80) => (typeof v === 'string' ? v.slice(0, max) : '');
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export const okId = v => (typeof v === 'string' && ID_RE.test(v) ? v : null);
+/* Spieler- und Vereins-IDs: normale IDs plus Gastspieler („gast:vfr:Max Muster“) und eigene Gegner („x:Name“).
+   Ohne diese Ausnahme fielen Spiele mit Gastspielern/eigenen Gegnern beim Laden heraus. Anzeige läuft immer über esc(). */
+export const okRef = v => (typeof v === 'string' && (ID_RE.test(v) || /^(gast|x):[^<>"'&\\]{1,70}$/.test(v)) ? v : null);
 export const okFoto = v => (typeof v === 'string' && /^gast\/[a-f0-9]{24}\.(png|webp)$/.test(v) ? v : null);
 const POS = ['TW', 'ABW', 'MIT', 'ANG'];
 function cleanGame(g) {
-  if (!g || !okId(g.uid) || !okId(g.player) || !okId(g.opp) || isNaN(new Date(g.played_at))) return null;
+  if (!g || !okId(g.uid) || !okRef(g.player) || !okRef(g.opp) || isNaN(new Date(g.played_at))) return null;
   return Object.assign(g, {
     points: num(g.points), us: num(g.us), them: num(g.them), minutes: num(g.minutes), goals: num(g.goals), assists: num(g.assists),
-    pos: POS.includes(g.pos) ? g.pos : 'MIT', team: okId(g.team), home: !!g.home, manual: !!g.manual,
+    pos: POS.includes(g.pos) ? g.pos : 'MIT', team: okRef(g.team), home: !!g.home, manual: !!g.manual,
     player_foto: okFoto(g.player_foto), opp_foto: okFoto(g.opp_foto), erfasst_von: str(g.erfasst_von, 40) || null, season: str(g.season, 20)
   });
 }
