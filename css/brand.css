@@ -584,3 +584,4 @@ body.onehand #quick { display: none !important; }
 .jr-del .jr-tag { text-decoration: none; }
 .jr-sys { color: var(--muted); }
 .jr-sys .jr-n { font-weight: 500; }
+.poslist .pside { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; object-fit: contain; }

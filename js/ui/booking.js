@@ -6,9 +6,10 @@ import { POS_NAME, POS_ORDER } from '../data/players.js';
 import {
   store, saveGame, replaceGame, freshGame, names, isHome, scoreText, ACT, val, count, score, elapsed, onField, started,
   startLine, endLines, total, withMarkers, silentGoal, summaryText, isMulti, withPlayer, eachPlayer, allSaved,
-  addToSquad, squadIds, teamOf, MAX_SQUAD, bookGoal, mineAt, endGame, applyMatchNames
+  addToSquad, squadIds, teamOf, MAX_SQUAD, bookGoal, mineAt, endGame, applyMatchNames, flipped
 } from '../core/game.js';
 import { PL, PLAYER_LIST } from '../data/players.js';
+import { CL } from '../data/clubs.js';
 import { halftimeLi, subLi, avatar } from './components.js';
 import { renderSquadBar, bindSquad } from './squad.js';
 import { registerView, show, nav, rerender } from '../router.js';
@@ -193,7 +194,7 @@ const MF_SHARED = ['dur', 'us', 'them'];
 const mfp = S => Object.assign({ inMin: '', outMin: '', usOn: 0, themOn: 0 }, pick(S.mf || {}, ['inMin', 'outMin', 'usOn', 'themOn']), S.mfp || {});
 const pick = (o, ks) => Object.fromEntries(ks.filter(k => k in o).map(k => [k, o[k]]));
 function manualGameHtml() {
-  const S = store.S, mf = Object.assign({}, MF_DEFAULT, S.mf || {}, mfp(S)), d = S.ended ? ' disabled' : '', who = isMulti() ? ' · ' + esc(names.player) : '';
+  const S = store.S, mf = Object.assign({}, MF_DEFAULT, S.mf || {}, mfp(S)), d = S.ended ? ' disabled' : '', who = isMulti() ? ' · ' + esc(names.player) + (flipped() ? ' · ' + esc(CL[S.tm].n) : '') : '';
   const day = (S.playedAt || new Date().toISOString()).slice(0, 10);
   return '<h2>Spieltag</h2><div class="card"><label class="nf"><span>Datum</span><input class="fi" type="date" data-mf="date" value="' + day + '"' + d + '></label>' +
       numField('dur', 'Spieldauer inkl. Nachspielzeit (Min.)', mf.dur, d) + '</div>' +
@@ -221,7 +222,9 @@ function applyManualOne() {
   /* Marken zeigen die eingegebene Minute (Minute 70 = Sekunde 69:xx) */
   if (!S.startelf && from != null) S.subs.push({ o: 'in', at: 0, t: Math.max(0, from - 1) * 60 });
   if (outMin != null && from != null && outMin < dur) S.subs.push({ o: 'out', at: 1e9, t: Math.max(0, outMin - 1) * 60 });
-  const us = n(mf.us, 0), them = n(mf.them, 0), usOn = Math.min(n(mf.usOn, 0), us), themOn = Math.min(n(mf.themOn, 0), them);
+  /* Spielte er für den Gegner, sind dessen Tore seine Tore (Felder „davon mit ihm“ stehen bei der jeweiligen Mannschaft) */
+  const f = flipped(), u0 = n(mf.us, 0), t0 = n(mf.them, 0), uOn = Math.min(n(mf.usOn, 0), u0), tOn = Math.min(n(mf.themOn, 0), t0);
+  const us = f ? t0 : u0, them = f ? u0 : t0, usOn = f ? tOn : uOn, themOn = f ? uOn : tOn;
   S.events = S.events.filter(e => e.key !== 'tg' && e.key !== 'cg');
   const add = (key, pts) => S.events.push({ id: S.nextId++, key, label: ACT[key].s, pts, t: -1 });
   for (let i = 0; i < us; i++) add('tg', i < usOn ? 5 : 0);

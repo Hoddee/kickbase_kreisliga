@@ -35,5 +35,18 @@ const L = require('./lib.js');
   await c('[data-sv="ask"]'); await p.waitForTimeout(150); await c('[data-sv="yes"]'); await p.waitForTimeout(2000);
   const rows = bodies.flat();
   console.log('Gespeichert:', rows.map(r => r.player + ' ' + r.us + ':' + r.them + ' ' + r.minutes + 'min ' + r.points + 'P manual=' + r.manual).join(' | '));
+  /* Spieler gegen Spieler: VfR II (Klenk) gegen SC Fornsbach (Collin) */
+  bodies.length = 0;
+  await p.evaluate(() => Promise.all([import('./js/core/game.js'), import('./js/ui/setup.js')]).then(([g, st]) => { g.replaceGame(g.freshGame()); st.openSetup(null, { manual: true }); })); await p.waitForTimeout(600);
+  if (await p.$eval('[data-pick="multi"]', e => e.getAttribute('aria-pressed')) !== 'true') await c('[data-pick="multi"]');
+  for (const id of ['Klenk', 'Collin']) { if (await p.$eval('[data-pick="p:' + id + '"]', e => e.getAttribute('aria-pressed')) !== 'true') await c('[data-pick="p:' + id + '"]'); await p.waitForTimeout(80); }
+  await c('[data-pick="t:vfrk"]'); await p.waitForTimeout(150);
+  if (await p.$('[data-pick="manual-opp"]')) { await c('[data-pick="manual-opp"]'); await p.waitForTimeout(150); }
+  await c('[data-pick="lg:B2"]'); await p.waitForTimeout(150); await c('[data-pick="lg:A2"]'); await p.waitForTimeout(150);
+  const fx = await p.$$eval('[data-pick="o:fornsbach"]', e => e.length); if (fx) await c('[data-pick="o:fornsbach"]'); else { for (const lg of ['A2', 'B2', 'B5']) { await c('[data-pick="lg:' + lg + '"]'); await p.waitForTimeout(100); if (await c('[data-pick="o:fornsbach"]')) break; } }
+  await p.waitForTimeout(200); await c('#goBtn'); await p.waitForTimeout(800);
+  await set('us', 3); await set('them', 1);
+  await c('[data-do="end"]'); await p.waitForTimeout(150); await c('[data-do="end-yes"]'); await p.waitForTimeout(2500);
+  console.log('Gegeneinander gespeichert:', bodies.flat().map(r => r.player + ' für ' + r.team + ' gegen ' + r.opp + ' ' + r.us + ':' + r.them + (r.home ? ' heim' : ' auswärts') + ' ' + ((r.events.find(e => /Spiel (gewonnen|verloren)/.test(e.l)) || {}).l || '')).join(' | '));
   console.log('Fehler:', t.errs.length ? t.errs : 'keine'); await t.b.close();
 })();

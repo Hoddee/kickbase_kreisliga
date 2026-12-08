@@ -64,7 +64,7 @@ export function reloadGame() { store.S = loadGame() || freshGame(); applyMatchNa
    Gemeinsam: Uhr, Gegner, Spielort, Mannschaft, Spielende. Pro Spieler: Position, Startelf, Einsatzzeiten,
    Aktionen, Wechsel, Halbzeit-Marke, eigene Spiel-ID und ob er schon gespeichert ist.
    Der gerade gewählte Spieler liegt wie bisher direkt in store.S, die anderen in store.S.squad. */
-const SLOT_KEYS = ['pos', 'startelf', 'stints', 'events', 'subs', 'nextId', 'h2Id', 'uid', 'saved', 'mfp', 'lgm'];
+const SLOT_KEYS = ['pos', 'startelf', 'stints', 'events', 'subs', 'nextId', 'h2Id', 'uid', 'saved', 'mfp', 'lgm', 'tm'];
 /* Team-Tor/Gegentor ohne Punkte (Spieler nicht auf dem Platz): zählt fürs Ergebnis, erscheint aber nirgends */
 export const silentGoal = e => (e.key === 'tg' || e.key === 'cg') && !e.pts;
 export const MAX_SQUAD = 15;
@@ -174,7 +174,9 @@ export function applyMatchNames() {
   names.player = PL[m.p].n; names.team = CL[teamOf(m)].n; names.opp = CL[m.o].n;
   document.title = names.player + ' – Kickbase KL';
 }
-export const isHome = () => !!(store.S.match && store.S.match.home);
+/* Nachtrag „Spieler gegen Spieler“: dieser Spieler spielte für den Gegner (Slot-Feld tm = Gegner) – Ergebnis, Heim/Auswärts usw. aus seiner Sicht */
+export const flipped = () => { const S = store.S; return !!(S.manual && S.tm && S.match && S.tm === S.match.o); };
+export const isHome = () => !!(store.S.match && store.S.match.home) !== flipped();
 export const scoreText = (sc, home) => (home ? sc.us + ' : ' + sc.them : sc.them + ' : ' + sc.us);
 
 /* Spiel beenden: Uhr bei atSec (Standard: jetzt) anhalten, alle Spieler vom Platz, Spielende setzen */
@@ -288,7 +290,8 @@ export function matchEntry() {
   const S = store.S, sc = score();
   let g = 0, a = 0;
   for (const e of S.events) { if (GOAL_KEYS[e.key]) g++; if (ASSIST_KEYS[e.key]) a++; }
-  return { tm: teamOf(S.match), t: total(), m: Math.ceil(playedSec() / 60), us: sc.us, them: sc.them, g, a, p: S.match.p, o: S.match.o, h: isHome() ? 1 : 0 };
+  const f = flipped();
+  return { tm: f ? S.tm : teamOf(S.match), t: total(), m: Math.ceil(playedSec() / 60), us: sc.us, them: sc.them, g, a, p: S.match.p, o: f ? teamOf(S.match) : S.match.o, h: isHome() ? 1 : 0 };
 }
 
 /* Datensatz für die Hall of Fame (chronologische Ereignisse inkl. Marken und Automatik-Zeilen) */
@@ -302,8 +305,8 @@ export function gameRecord(season) {
   const st = startLine(); if (st) evs.push({ k: 'auto', a: 's', l: st.l, p: st.p, t: -1 });
   for (const l of endLines()) evs.push({ k: 'auto', a: 'e', l: l.l, p: l.p, t: -1 });
   const row = {
-    uid: S.uid, season, player: S.match.p, opp: S.match.o, home: !!S.match.home, pos: S.pos, team: teamOf(S.match),
-    player_foto: S.match.pf || null, opp_foto: S.match.of || null,
+    uid: S.uid, season, player: S.match.p, opp: e.o, home: isHome(), pos: S.pos, team: e.tm,
+    player_foto: S.match.pf || null, opp_foto: flipped() ? null : S.match.of || null,
     us: e.us, them: e.them, minutes: e.m, points: e.t, goals: e.g, assists: e.a, events: evs
   };
   if (S.manual) { row.manual = true; row.played_at = S.playedAt; }

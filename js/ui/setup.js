@@ -188,7 +188,7 @@ function matchHtml() {
     h += '<h2>Gegner</h2>' + (sel.plan && sel.fx ? fixtureCard(sel.fx) : oppPicker());
     h += '<h2>Spielort</h2><div class="seg full"><button type="button" data-pick="h:1" aria-pressed="' + sel.home + '">Heim</button><button type="button" data-pick="h:0" aria-pressed="' + !sel.home + '">Auswärts</button></div>';
     if (sel.multi && sel.ps.length > 1) {
-      h += '<h2>Positionen</h2><ul class="poslist">' + sel.ps.map(id => '<li>' + avatar(id) + '<b>' + esc(PL[id].n) + '</b><span class="seg">' +
+      h += '<h2>Positionen</h2><ul class="poslist">' + sel.ps.map(id => '<li>' + avatar(id) + '<b>' + (sel.manual && sel.o && defaultTeam(id) === sel.o ? '<img class="pside" src="' + esc(crestUrl(sel.o)) + '" alt="">' : '') + esc(PL[id].n) + '</b><span class="seg">' +
         POS_ORDER.map(k => '<button type="button" data-pick="ps:' + esc(id) + ':' + k + '" aria-pressed="' + (sel.poss[id] === k) + '">' + POS_SHORT[k] + '</button>').join('') + '</span></li>').join('') + '</ul>';
     } else h += '<h2>Position</h2><div class="seg full">' + POS_ORDER.map(k => '<button type="button" data-pick="s:' + k + '" aria-pressed="' + (sel.pos === k) + '">' + POS_NAME[k] + '</button>').join('') + '</div>';
   }
@@ -281,7 +281,9 @@ function start() {
     /* Mehrere Spieler: jeder bekommt einen eigenen Eintrag, der erste ist zuerst aktiv */
     g.squad = sel.ps.map((p, i) => newSlot(p, sel.poss[p] || 'MIT', i === 0 ? g.uid : randomId()));
     g.cur = 0;
-    g.match.p = sel.ps[0]; g.pos = g.squad[0].pos;
+    /* Nachtrag: Spieler, deren Verein der Gegner ist, spielen für den Gegner (Spieler gegen Spieler) */
+    if (sel.manual) for (const x of g.squad) if (defaultTeam(x.p) === sel.o) x.tm = sel.o;
+    g.match.p = sel.ps[0]; g.pos = g.squad[0].pos; g.tm = g.squad[0].tm;
     if (g.squad[0].pf) g.match.pf = g.squad[0].pf; else delete g.match.pf;
   }
   if (sel.manual && sel.plan && sel.fx) g.playedAt = sel.fx.at.toISOString();
