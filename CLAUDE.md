@@ -92,6 +92,8 @@ Erklärzeilen unter Optionen). Beschriftungen knapp halten; Erklärungen gehöre
   und 'fix' (Korrekturen in match.js/hof.js). Schlange in localStorage + IndexedDB, alle 5 s gesammelt gesendet.
   Ansicht im Admin-Bereich („Verlauf aller Buchungen“, `js/ui/journal.js`, mit „Kopieren“ als Text).
 - Nachtrag mit mehreren Spielern (nur Admin): Datum, Dauer, Ergebnis gemeinsam (`S.mf`), Einwechslung/Auswechslung/Tore mit ihm je Spieler (`S.mfp`, Slot-Feld).
+  Spieler gegen Spieler: gewählte Spieler, deren Verein der Gegner ist, bekommen Slot-Feld `tm` = Gegner (`flipped()` in game.js) –
+  Ergebnis, Heim/Auswärts, Sieg/Niederlage und Zu null aus ihrer Sicht; die „davon mit ihm“-Felder gelten je Mannschaftszeile. Nur Nachtrag, nicht live.
 - Spiel-Detail: „Korrekturen (n)“ öffnet ein eigenes Blatt (Ansicht `corr`, Overlay über `match`).
   Admin: „Spiel löschen“ steht unauffällig unten im Korrektur-Modus (mit Rückfrage). „Eingetragen von …“ aus Spalte
   `erfasst_von` (Migration 011; angemeldet = Kontoname, sonst einmal „Dein Name“ abfragen, `KEYS.recorder`).
